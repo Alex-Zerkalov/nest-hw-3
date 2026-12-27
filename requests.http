@@ -1,0 +1,476 @@
+### Запити виконуються послідовно згори вниз (VS Code, розширення REST Client)
+@baseUrl = http://localhost:3000
+@json = application/json
+@unknownId = 000000000000000000000000
+@day = 2030-06-15
+
+############################################################
+# ФІЛЬМИ
+############################################################
+
+### 201 — створити фільм
+# @name createFilm
+POST {{baseUrl}}/films
+Content-Type: {{json}}
+
+{
+  "title": "Дюна",
+  "durationMinutes": 155,
+  "releaseYear": 2021
+}
+
+### 400 — немає обов'язкових полів
+# @name filmMissingFields
+POST {{baseUrl}}/films
+Content-Type: {{json}}
+
+{
+  "title": "Без тривалості"
+}
+
+### 400 — неправильний тип поля
+# @name filmWrongType
+POST {{baseUrl}}/films
+Content-Type: {{json}}
+
+{
+  "title": "Дюна",
+  "durationMinutes": "довго",
+  "releaseYear": 2021
+}
+
+### 200 — усі фільми
+# @name listFilms
+GET {{baseUrl}}/films
+
+### 200 — один фільм
+# @name getFilm
+GET {{baseUrl}}/films/{{createFilm.response.body.$.id}}
+
+### 404 — фільму немає
+# @name filmNotFound
+GET {{baseUrl}}/films/{{unknownId}}
+
+### 200 — оновити фільм
+# @name updateFilm
+PATCH {{baseUrl}}/films/{{createFilm.response.body.$.id}}
+Content-Type: {{json}}
+
+{
+  "title": "Дюна: Частина друга",
+  "releaseYear": 2024
+}
+
+### 400 — неправильний тип при оновленні
+# @name updateFilmWrongType
+PATCH {{baseUrl}}/films/{{createFilm.response.body.$.id}}
+Content-Type: {{json}}
+
+{
+  "durationMinutes": -10
+}
+
+### 404 — оновлення неіснуючого фільму
+# @name updateFilmNotFound
+PATCH {{baseUrl}}/films/{{unknownId}}
+Content-Type: {{json}}
+
+{
+  "title": "Немає такого"
+}
+
+############################################################
+# ЗАЛИ
+############################################################
+
+### 201 — створити зал (назва унікальна завдяки часовій мітці)
+# @name createHall
+POST {{baseUrl}}/halls
+Content-Type: {{json}}
+
+{
+  "name": "Синій зал {{$timestamp}}",
+  "rows": 3,
+  "seatsPerRow": 5
+}
+
+### 409 — зал з такою назвою вже існує
+# @name hallDuplicate
+POST {{baseUrl}}/halls
+Content-Type: {{json}}
+
+{
+  "name": "{{createHall.response.body.$.name}}",
+  "rows": 2,
+  "seatsPerRow": 2
+}
+
+### 400 — немає обов'язкового поля
+# @name hallMissingField
+POST {{baseUrl}}/halls
+Content-Type: {{json}}
+
+{
+  "name": "Зал без розмірів"
+}
+
+### 400 — число не ціле додатне
+# @name hallWrongNumber
+POST {{baseUrl}}/halls
+Content-Type: {{json}}
+
+{
+  "name": "Некоректний зал",
+  "rows": -3,
+  "seatsPerRow": 2.5
+}
+
+### 200 — усі зали
+# @name listHalls
+GET {{baseUrl}}/halls
+
+### 200 — зал з переліком із 15 місць
+# @name getHall
+GET {{baseUrl}}/halls/{{createHall.response.body.$.id}}
+
+### 404 — залу немає
+# @name hallNotFound
+GET {{baseUrl}}/halls/{{unknownId}}
+
+############################################################
+# СЕАНСИ
+############################################################
+
+### 201 — створити сеанс
+# @name createShowing
+POST {{baseUrl}}/showings
+Content-Type: {{json}}
+
+{
+  "filmId": "{{createFilm.response.body.$.id}}",
+  "hallId": "{{createHall.response.body.$.id}}",
+  "startsAt": "{{day}}T18:00:00.000Z",
+  "price": 12500
+}
+
+### 400 — фільму не існує
+# @name showingUnknownFilm
+POST {{baseUrl}}/showings
+Content-Type: {{json}}
+
+{
+  "filmId": "{{unknownId}}",
+  "hallId": "{{createHall.response.body.$.id}}",
+  "startsAt": "{{day}}T18:00:00.000Z",
+  "price": 12500
+}
+
+### 400 — залу не існує
+# @name showingUnknownHall
+POST {{baseUrl}}/showings
+Content-Type: {{json}}
+
+{
+  "filmId": "{{createFilm.response.body.$.id}}",
+  "hallId": "{{unknownId}}",
+  "startsAt": "{{day}}T18:00:00.000Z",
+  "price": 12500
+}
+
+### 400 — startsAt не є датою ISO 8601
+# @name showingWrongDate
+POST {{baseUrl}}/showings
+Content-Type: {{json}}
+
+{
+  "filmId": "{{createFilm.response.body.$.id}}",
+  "hallId": "{{createHall.response.body.$.id}}",
+  "startsAt": "15 червня",
+  "price": 12500
+}
+
+### 400 — startsAt у минулому
+# @name showingPastDate
+POST {{baseUrl}}/showings
+Content-Type: {{json}}
+
+{
+  "filmId": "{{createFilm.response.body.$.id}}",
+  "hallId": "{{createHall.response.body.$.id}}",
+  "startsAt": "2020-01-01T10:00:00.000Z",
+  "price": 12500
+}
+
+### 400 — ціна не є цілим додатним числом
+# @name showingWrongPrice
+POST {{baseUrl}}/showings
+Content-Type: {{json}}
+
+{
+  "filmId": "{{createFilm.response.body.$.id}}",
+  "hallId": "{{createHall.response.body.$.id}}",
+  "startsAt": "{{day}}T18:00:00.000Z",
+  "price": 125.5
+}
+
+### 200 — перша сторінка сеансів
+# @name listShowings
+GET {{baseUrl}}/showings
+
+### 200 — сеанси фільму за датою
+# @name filterShowings
+GET {{baseUrl}}/showings?filmId={{createFilm.response.body.$.id}}&date={{day}}
+
+### 200 — друга сторінка по одному сеансу, від пізніших
+# @name showingsPage
+GET {{baseUrl}}/showings?page=2&limit=1&sort=desc
+
+### 400 — page менше 1
+# @name showingsWrongPage
+GET {{baseUrl}}/showings?page=0
+
+### 400 — limit більше 100
+# @name showingsWrongLimit
+GET {{baseUrl}}/showings?limit=101
+
+### 400 — невідомий порядок сортування
+# @name showingsWrongSort
+GET {{baseUrl}}/showings?sort=up
+
+### 400 — filmId не є ObjectId
+# @name showingsWrongFilmId
+GET {{baseUrl}}/showings?filmId=abc
+
+### 400 — неправильний формат дати
+# @name filterWrongDate
+GET {{baseUrl}}/showings?date=15.06.2030
+
+### 200 — один сеанс
+# @name getShowing
+GET {{baseUrl}}/showings/{{createShowing.response.body.$.id}}
+
+### 404 — сеансу немає
+# @name showingNotFound
+GET {{baseUrl}}/showings/{{unknownId}}
+
+### 200 — місця сеансу
+# @name getSeats
+GET {{baseUrl}}/showings/{{createShowing.response.body.$.id}}/seats
+
+### 404 — місця неіснуючого сеансу
+# @name seatsNotFound
+GET {{baseUrl}}/showings/{{unknownId}}/seats
+
+############################################################
+# БРОНЮВАННЯ
+############################################################
+
+### 201 — забронювати два місця
+# @name createBooking
+POST {{baseUrl}}/showings/{{createShowing.response.body.$.id}}/bookings
+Content-Type: {{json}}
+
+{
+  "seats": [
+    { "row": 1, "seat": 1 },
+    { "row": 1, "seat": 2 }
+  ]
+}
+
+### 409 — місце 1-2 зайняте, місце 2-2 теж не бронюється
+# @name bookingConflict
+POST {{baseUrl}}/showings/{{createShowing.response.body.$.id}}/bookings
+Content-Type: {{json}}
+
+{
+  "seats": [
+    { "row": 1, "seat": 2 },
+    { "row": 2, "seat": 2 }
+  ]
+}
+
+### 400 — порожній список місць
+# @name bookingEmpty
+POST {{baseUrl}}/showings/{{createShowing.response.body.$.id}}/bookings
+Content-Type: {{json}}
+
+{
+  "seats": []
+}
+
+### 400 — елемент без номера місця
+# @name bookingIncompleteSeat
+POST {{baseUrl}}/showings/{{createShowing.response.body.$.id}}/bookings
+Content-Type: {{json}}
+
+{
+  "seats": [{ "row": 2 }]
+}
+
+### 400 — одне місце двічі
+# @name bookingDuplicateSeat
+POST {{baseUrl}}/showings/{{createShowing.response.body.$.id}}/bookings
+Content-Type: {{json}}
+
+{
+  "seats": [
+    { "row": 2, "seat": 1 },
+    { "row": 2, "seat": 1 }
+  ]
+}
+
+### 400 — такого місця немає в залі
+# @name bookingOutsideHall
+POST {{baseUrl}}/showings/{{createShowing.response.body.$.id}}/bookings
+Content-Type: {{json}}
+
+{
+  "seats": [{ "row": 99, "seat": 1 }]
+}
+
+### 404 — бронювання на неіснуючий сеанс
+# @name bookingShowingNotFound
+POST {{baseUrl}}/showings/{{unknownId}}/bookings
+Content-Type: {{json}}
+
+{
+  "seats": [{ "row": 1, "seat": 1 }]
+}
+
+### 200 — бронювання сеансу
+# @name showingBookings
+GET {{baseUrl}}/showings/{{createShowing.response.body.$.id}}/bookings
+
+### 404 — бронювання неіснуючого сеансу
+# @name showingBookingsNotFound
+GET {{baseUrl}}/showings/{{unknownId}}/bookings
+
+### 200 — усі бронювання
+# @name listBookings
+GET {{baseUrl}}/bookings
+
+############################################################
+# НЕПРАВИЛЬНИЙ ФОРМАТ ID
+############################################################
+
+### 400 — GET /films/:id: id не є ObjectId
+# @name getFilmWrongId
+GET {{baseUrl}}/films/abc
+
+### 400 — PATCH /films/:id: id не є ObjectId
+# @name updateFilmWrongId
+PATCH {{baseUrl}}/films/abc
+Content-Type: {{json}}
+
+{}
+
+### 400 — DELETE /films/:id: id не є ObjectId
+# @name deleteFilmWrongId
+DELETE {{baseUrl}}/films/abc
+
+### 400 — GET /halls/:id: id не є ObjectId
+# @name getHallWrongId
+GET {{baseUrl}}/halls/abc
+
+### 400 — DELETE /halls/:id: id не є ObjectId
+# @name deleteHallWrongId
+DELETE {{baseUrl}}/halls/abc
+
+### 400 — GET /showings/:id: id не є ObjectId
+# @name getShowingWrongId
+GET {{baseUrl}}/showings/abc
+
+### 400 — GET /showings/:id/seats: id не є ObjectId
+# @name getSeatsWrongId
+GET {{baseUrl}}/showings/abc/seats
+
+### 400 — GET /showings/:id/bookings: id не є ObjectId
+# @name showingBookingsWrongId
+GET {{baseUrl}}/showings/abc/bookings
+
+### 400 — POST /showings/:id/bookings: id не є ObjectId
+# @name createBookingWrongId
+POST {{baseUrl}}/showings/abc/bookings
+Content-Type: {{json}}
+
+{
+  "seats": [{ "row": 1, "seat": 1 }]
+}
+
+### 400 — DELETE /bookings/:id: id не є ObjectId
+# @name deleteBookingWrongId
+DELETE {{baseUrl}}/bookings/abc
+
+### 400 — POST /showings: id не є ObjectId
+# @name createShowingWrongId
+POST {{baseUrl}}/showings
+Content-Type: {{json}}
+
+{
+  "filmId": "abc",
+  "hallId": "abc",
+  "startsAt": "{{day}}T18:00:00.000Z",
+  "price": 12500
+}
+
+############################################################
+# ВИДАЛЕННЯ
+############################################################
+
+### 409 — на фільм посилається сеанс
+# @name deleteFilmConflict
+DELETE {{baseUrl}}/films/{{createFilm.response.body.$.id}}
+
+### 409 — на зал посилається сеанс
+# @name deleteHallConflict
+DELETE {{baseUrl}}/halls/{{createHall.response.body.$.id}}
+
+### 204 — скасувати бронювання
+# @name deleteBooking
+DELETE {{baseUrl}}/bookings/{{createBooking.response.body.$.id}}
+
+### 404 — бронювання вже скасоване
+# @name deleteBookingNotFound
+DELETE {{baseUrl}}/bookings/{{createBooking.response.body.$.id}}
+
+### 200 — місця знову вільні
+# @name seatsAfterCancel
+GET {{baseUrl}}/showings/{{createShowing.response.body.$.id}}/seats
+
+### 201 — фільм без сеансів
+# @name createSpareFilm
+POST {{baseUrl}}/films
+Content-Type: {{json}}
+
+{
+  "title": "Фільм для видалення",
+  "durationMinutes": 90,
+  "releaseYear": 2000
+}
+
+### 204 — видалити фільм
+# @name deleteFilm
+DELETE {{baseUrl}}/films/{{createSpareFilm.response.body.$.id}}
+
+### 404 — фільм уже видалено
+# @name deleteFilmNotFound
+DELETE {{baseUrl}}/films/{{createSpareFilm.response.body.$.id}}
+
+### 201 — зал без сеансів
+# @name createSpareHall
+POST {{baseUrl}}/halls
+Content-Type: {{json}}
+
+{
+  "name": "Зал для видалення {{$timestamp}}",
+  "rows": 1,
+  "seatsPerRow": 1
+}
+
+### 204 — видалити зал
+# @name deleteHall
+DELETE {{baseUrl}}/halls/{{createSpareHall.response.body.$.id}}
+
+### 404 — зал уже видалено
+# @name deleteHallNotFound
+DELETE {{baseUrl}}/halls/{{createSpareHall.response.body.$.id}}
